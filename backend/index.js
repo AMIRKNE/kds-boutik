@@ -1,24 +1,70 @@
+require("dotenv").config();
 const express = require("express");
+const cors = require("cors");
 const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+
 const app = express();
+const prisma = new PrismaClient();
+
+app.use(cors({ origin: "http://localhost:3000" })); // autorise ton futur site
 app.use(express.json());
-app.get("/", (req, res) => {res.send("KDS Boutik API marche");
+
+// Accueil de l'API
+app.get("/", (req, res) => {
+  res.send("KDS Boutik API marche");
 });
+
+// Liste des produits, avec filtres facultatifs :
+//   /products?genre=FEMMES
+//   /products?categorie=robes
 app.get("/products", async (req, res) => {
-const produits = await prisma.product.findMany();
-res.json(produits);
+  try {
+    const { genre, categorie } = req.query;
+    const produits = await prisma.product.findMany({
+      where: {
+        actif: true,                                    // on cache les produits désactivés
+        ...(genre ? { genre: genre } : {}),
+        ...(categorie ? { category: { slug: categorie } } : {}),
+      },
+      include: { category: true },                      // ajoute le nom de la catégorie
+      orderBy: { id: "desc" },                          // les plus récents d'abord
+    });
+    res.json(produits);
+  } catch (erreur) {
+    console.error(erreur);
+    res.status(500).json({ message: "Erreur du serveur" });
+  }
 });
+
+// Un seul produit, par son slug : /products/jean-droit
 app.get("/products/:slug", async (req, res) => {
-const produit = await prisma.product.findUnique({
-where: { slug: req.params.slug },
+  try {
+    const produit = await prisma.product.findUnique({
+      where: { slug: req.params.slug },
+      include: { category: true },
+    });
+    if (!produit) {
+      return res.status(404).json({ message: "Produit introuvable" });
+    }
+    res.json(produit);
+  } catch (erreur) {
+    console.error(erreur);
+    res.status(500).json({ message: "Erreur du serveur" });
+  }
 });
-res.json(produit);
-});
+
+// Liste des catégories
 app.get("/categories", async (req, res) => {
-const categories = await prisma.category.findMany();
-res.json(categories);
+  try {
+    const categories = await prisma.category.findMany({ orderBy: { nom: "asc" } });
+    res.json(categories);
+  } catch (erreur) {
+    console.error(erreur);
+    res.status(500).json({ message: "Erreur du serveur" });
+  }
 });
-app.listen(4000, () => {
-console.log("Serveur lancé sur le port 4000");
+
+const PORT = process.env.PORT || 4000;
+app.listen(PORT, () => {
+  console.log(`Serveur lancé sur le port ${PORT}`);
 });
