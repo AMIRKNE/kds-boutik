@@ -1,6 +1,8 @@
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
+const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
 const { PrismaClient } = require("@prisma/client");
 
 const app = express();
@@ -65,6 +67,14 @@ app.get("/categories", async (req, res) => {
 });
 
 const PORT = process.env.PORT || 4000;
+app.post("/auth/register", async (req, res) => {
+  const { nom, email, motDePasse } = req.body;
+  const hash = await bcrypt.hash(motDePasse, 10);
+  const user = await prisma.user.create({
+    data: { nom, email, motDePasseHash: hash },
+  });
+  res.status(201).json({ id: user.id, nom: user.nom, email: user.email });
+});
 app.listen(PORT, () => {
   console.log(`Serveur lancé sur le port ${PORT}`);
 });
