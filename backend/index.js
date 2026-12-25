@@ -11,6 +11,19 @@ const prisma = new PrismaClient();
 app.use(cors({ origin: "http://localhost:3000" })); // autorise ton futur site
 app.use(express.json());
 
+function verifierAdmin(req, res, next) {
+  const token = req.headers.authorization?.split(" ")[1];
+  if (!token) return res.status(401).json({ message: "Non connecté" });
+  try {
+    const donnees = jwt.verify(token, process.env.JWT_SECRET);
+    if (donnees.role !== "ADMIN") return res.status(403).json({ message: "Accès refusé" });
+    req.user = donnees;
+    next();
+  } catch {
+    res.status(401).json({ message: "Badge invalide" });
+  }
+}
+
 // Accueil de l'API
 app.get("/", (req, res) => {
   res.send("KDS Boutik API marche");
@@ -83,6 +96,10 @@ app.post("/auth/login", async (req, res) => {
   }
   const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: "7d" });
   res.json({ token });
+});
+app.post("/admin/products", verifierAdmin, async (req, res) => {
+  const produit = await prisma.product.create({ data: req.body });
+  res.status(201).json(produit);
 });
 app.listen(PORT, () => {
   console.log(`Serveur lancé sur le port ${PORT}`);
