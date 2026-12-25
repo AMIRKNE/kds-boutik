@@ -75,6 +75,15 @@ app.post("/auth/register", async (req, res) => {
   });
   res.status(201).json({ id: user.id, nom: user.nom, email: user.email });
 });
+app.post("/auth/login", async (req, res) => {
+  const { email, motDePasse } = req.body;
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user || !(await bcrypt.compare(motDePasse, user.motDePasseHash))) {
+    return res.status(401).json({ message: "Email ou mot de passe incorrect" });
+  }
+  const token = jwt.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: "7d" });
+  res.json({ token });
+});
 app.listen(PORT, () => {
   console.log(`Serveur lancé sur le port ${PORT}`);
 });
